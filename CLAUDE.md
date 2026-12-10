@@ -46,3 +46,14 @@ The update's `NSApp.terminate` is an ordinary quit, and with the default "Close 
 - **Reopen after `didFinishLaunching`.** Before that, a SwiftUI document app is still deciding whether to show its Open panel.
 - **Only the update's quit keeps anything.** The marker key means a user's own `NSQuitAlwaysKeepsWindows` is never removed. A refused quit calls `cancel()`.
 - **To test against a real app without touching the user's Recents**, build it with `PRODUCT_BUNDLE_IDENTIFIER` overridden. A build signed differently under the same bundle id takes over the recent-documents list and empties it.
+
+## The `User-Agent` (`UpdateUserAgent`)
+
+Opt-in, per app, in `UpdaterConfiguration.userAgent`. This package is public: nothing here may name or assume a particular app, company or download host.
+
+- **`.system` is the default and sends nothing of ours.** An app that never asked must keep sending exactly `URLSession`'s header; `the default leaves URLSession's own header` holds that.
+- **Never an identifier.** Active installs are counted by marking a check with the periods it is the first of (`day`, `week`, `month`), judged against `lastCheck`. Anything that would link two checks from one install is out.
+- **Periods are UTC and ISO weeks,** because a server's log is cut by UTC days and a week must not depend on the user's region.
+- **Marks are worked out before the check and `lastCheck` moves only on success,** so a failed check is sent again as the first of its periods. A download never carries marks: it would count the install twice.
+- **Only the built-in fetch sends it.** `UpdateChecker.init(fetch:)` is nil by default for that reason; an app's own fetch decides its own headers.
+

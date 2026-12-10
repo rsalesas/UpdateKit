@@ -63,6 +63,24 @@ At launch, `AppUpdater.sweepStaleStaging()` removes anything a force-quit mid-do
 
 The preference and the last-check time are stored in `UserDefaults` under `UpdateKit.automaticChecks` and `UpdateKit.lastCheck`. Pass `defaults:`, `automaticChecksKey:` and `lastCheckKey:` to keep them somewhere else, for example keys your settings screen already uses.
 
+### Counting installs without identifying them
+
+By default UpdateKit sends nothing of its own: the check and the download carry `URLSession`'s usual `User-Agent`. An app can choose to say more, so that its download host's own request log answers "how many copies are in use, on which versions" with no analytics service and no identifier:
+
+```swift
+userAgent: .app()                        // the app's name, version, build and macOS version
+userAgent: .app(firstCheckMarks: true)   // and which periods this check is the first of
+```
+
+```
+Example/1.4.2 (build 87; macOS 15.5.0) UpdateKit (check; first day week month)
+Example/1.4.2 (build 87; macOS 15.5.0) UpdateKit (download)
+```
+
+With `firstCheckMarks`, a check says whether it is the app's first of the UTC day, the ISO week and the month, judged against its last successful check. Counting the requests marked `month` in a month's log gives the installs active that month; `week` and `day` work the same way. No identifier is sent or stored, so one check can't be linked to another. A check that fails keeps its marks and sends them again.
+
+This is off unless you turn it on, and it is yours to disclose: say in your privacy notes what your app sends. `.custom { request in … }` writes a header of your own from the same facts, or returns nil to send none. If you pass your own `fetch`, it decides its own headers; `configuration.userAgentValue(for: .check)` gives it the same value.
+
 ### The swap
 
 An app bundle can't replace itself while its own code is running. Something outside the bundle has to wait for the app to quit, then do the swap:
