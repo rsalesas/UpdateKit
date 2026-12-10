@@ -38,6 +38,11 @@ public struct UpdaterConfiguration: @unchecked Sendable {
     public var automaticChecksKey: String
     /// Seconds since 1970 as a Double; 0 or absent means "never".
     public var lastCheckKey: String
+    /// What the check and the download say about the app in their `User-Agent`.
+    /// `.system` (the default) leaves `URLSession`'s own; `.app()` sends the app's
+    /// version, and `.app(firstCheckMarks: true)` lets a server's log count active
+    /// installs without identifying one. See `UpdateUserAgent`.
+    public var userAgent: UpdateUserAgent
 
     public init(appName: String = UpdaterConfiguration.mainBundleName,
                 bundleIdentifier: String,
@@ -48,7 +53,8 @@ public struct UpdaterConfiguration: @unchecked Sendable {
                 requiredExecutables: [String] = [],
                 defaults: UserDefaults = .standard,
                 automaticChecksKey: String = "UpdateKit.automaticChecks",
-                lastCheckKey: String = "UpdateKit.lastCheck") {
+                lastCheckKey: String = "UpdateKit.lastCheck",
+                userAgent: UpdateUserAgent = .system) {
         self.appName = appName
         self.bundleIdentifier = bundleIdentifier
         self.teamIdentifier = teamIdentifier
@@ -59,6 +65,7 @@ public struct UpdaterConfiguration: @unchecked Sendable {
         self.defaults = defaults
         self.automaticChecksKey = automaticChecksKey
         self.lastCheckKey = lastCheckKey
+        self.userAgent = userAgent
     }
 
     /// `CFBundleDisplayName`, else `CFBundleName`, else the process name.

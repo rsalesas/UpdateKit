@@ -41,21 +41,34 @@ public final class UpdateChecker: ObservableObject {
     /// the error page's body. Without this check a 404 or a captive-portal login page
     /// would be fed to the JSON decoder, so the status is validated up front.
     nonisolated public static func defaultFetch(_ url: URL) async throws -> Data {
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 15
-        let (data, response) = try await URLSession.shared.data(for: request)
+        try await defaultFetch(url, userAgent: nil)
+    }
+
+    /// The same, saying `userAgent` about the app when there is one
+    /// (`UpdaterConfiguration.userAgentValue(for:)`); nil leaves `URLSession`'s own.
+    nonisolated public static func defaultFetch(_ url: URL, userAgent: String?) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: checkRequest(url, userAgent: userAgent))
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw HTTPError(status: http.statusCode)
         }
         return data
     }
 
-    private let fetch: Fetch
+    nonisolated static func checkRequest(_ url: URL, userAgent: String?) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 15
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        return request
+    }
+
+    /// Nil means the built-in fetch, which is the one that sends the configuration's
+    /// `userAgent`. A fetch of the app's own decides its own headers.
+    private let fetch: Fetch?
     private let systemVersion: OperatingSystemVersion
 
     public init(configuration: UpdaterConfiguration,
-                fetch: @escaping Fetch = UpdateChecker.defaultFetch,
+                fetch: Fetch? = nil,
                 currentVersion: String = Bundle.main.shortVersionString,
                 systemVersion: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) {
         self.configuration = configuration
@@ -207,7 +220,15 @@ public final class UpdateChecker: ObservableObject {
         guard !isInstalling else { return }
         state = .checking
         do {
-            let data = try await fetch(configuration.manifestURL)
+            let data: Data
+            if let fetch {
+                data = try await fetch(configuration.manifestURL)
+            } else {
+                // Built before `lastCheck` moves: the marks say what this check is the
+                // first of, and a check that fails leaves them to be sent again.
+                let userAgent = configuration.userAgentValue(for: .check, version: currentVersion, now: now)
+                data = try await Self.defaultFetch(configuration.manifestURL, userAgent: userAgent)
+            }
             let manifest = try JSONDecoder().decode(UpdateManifest.self, from: data)
             lastCheck = now
             state = resolve(manifest)

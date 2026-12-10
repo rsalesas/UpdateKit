@@ -313,7 +313,9 @@ extension AppUpdater {
         // and expanded below.
         let archiveFile = staging.appendingPathComponent("update.zip")
         do {
-            try await download(archiveURL, expecting: manifest.archiveSize, to: archiveFile, report: report)
+            try await download(archiveURL, expecting: manifest.archiveSize, to: archiveFile,
+                               userAgent: configuration.userAgentValue(for: .download, version: runningVersion),
+                               report: report)
         } catch Failure.cancelled {
             // The user asked to stop. Without this the catch below turned it into
             // "Couldn't download the update: …" — an error alert for doing as told.
@@ -436,6 +438,7 @@ extension AppUpdater {
     /// memory for nothing.
     @MainActor
     public static func download(_ url: URL, expecting size: Int?, to destination: URL,
+                                userAgent: String? = nil,
                                 report: @MainActor @escaping (InstallStage) -> Void) async throws {
         report(.downloading(receivedBytes: 0, totalBytes: size))
         let progress = DownloadProgress { received, total in
@@ -445,7 +448,10 @@ extension AppUpdater {
         let fileURL: URL
         let response: URLResponse
         do {
-            (fileURL, response) = try await URLSession.shared.download(from: url, delegate: progress)
+            var request = URLRequest(url: url)
+            // Says which version is updating, when the app's configuration asks for it.
+            if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+            (fileURL, response) = try await URLSession.shared.download(for: request, delegate: progress)
         } catch is CancellationError {
             // Cancelling is safe for the whole download: nothing has been staged, and
             // the installed copy has not been touched.
